@@ -1,0 +1,53 @@
+name: Build Apple Recovery APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract starter project
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f Apple_Recovery_USB_Starter.zip
+          mkdir -p .starter
+          unzip -q Apple_Recovery_USB_Starter.zip -d .starter
+          PROJECT_DIR="$(dirname "$(find .starter -name pubspec.yaml -print -quit)")"
+          test -n "$PROJECT_DIR"
+          cp "$PROJECT_DIR/pubspec.yaml" ./pubspec.yaml
+          cp -R "$PROJECT_DIR/lib" ./lib
+          if [ -d "$PROJECT_DIR/android" ]; then
+            cp -R "$PROJECT_DIR/android" ./android
+          fi
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android project files
+        run: flutter create --platforms=android --org com.applerecovery --project-name apple_recovery .
+
+      - name: Get Flutter dependencies
+        run: flutter pub get
+
+      - name: Build debug APK
+        run: flutter build apk --debug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: apple-recovery-debug-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
